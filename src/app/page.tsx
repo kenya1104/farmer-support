@@ -1,0 +1,16 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth/auth";
+
+export default async function Home() {
+  const session = await auth();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  if (session.user.role === "wholesale") {
+    redirect("/wholesale/dashboard");
+  }
+
+  redirect("/producer/dashboard");
+}

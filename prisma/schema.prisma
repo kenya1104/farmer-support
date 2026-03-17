@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // "wholesale" | "producer_group"
+  createdAt DateTime @default(now())
+  users     User[]
+  crops     Crop[]
+}
+
+model User {
+  id               String                  @id @default(cuid())
+  name             String
+  email            String                  @unique
+  passwordHash     String
+  role             String                  // "wholesale" | "producer"
+  organizationId   String
+  organization     Organization            @relation(fields: [organizationId], references: [id])
+  producerCrops    ProducerCrop[]
+  shipmentReports  ShipmentReport[]
+  weeklyForecasts  WeeklyForecast[]
+  calendarEntries  ShipmentCalendarEntry[]
+  sentMessages     Message[]               @relation("SentMessages")
+  receivedMessages Message[]               @relation("ReceivedMessages")
+  createdAt        DateTime                @default(now())
+}
+
+model Crop {
+  id              String                  @id @default(cuid())
+  name            String
+  unit            String                  @default("ケース")
+  organizationId  String
+  organization    Organization            @relation(fields: [organizationId], references: [id])
+  producerCrops   ProducerCrop[]
+  shipmentReports ShipmentReport[]
+  weeklyForecasts WeeklyForecast[]
+  calendarEntries ShipmentCalendarEntry[]
+  messages        Message[]
+  grades          CropGrade[]
+  createdAt       DateTime                @default(now())
+}
+
+model CropGrade {
+  id     String @id @default(cuid())
+  cropId String
+  name   String // e.g., "秀", "優", "良", "B", "規格外"
+  sortOrder Int  @default(0)
+  crop   Crop   @relation(fields: [cropId], references: [id])
+  @@unique([cropId, name])
+}
+
+model ProducerCrop {
+  id         String @id @default(cuid())
+  producerId String
+  cropId     String
+  producer   User   @relation(fields: [producerId], references: [id])
+  crop       Crop   @relation(fields: [cropId], references: [id])
+  @@unique([producerId, cropId])
+}
+
+model ShipmentReport {
+  id         String              @id @default(cuid())
+  producerId String
+  cropId     String
+  reportDate String              // YYYY-MM-DD format
+  reportType String              // "daily" | "forecast"
+  notes      String?
+  producer   User                @relation(fields: [producerId], references: [id])
+  crop       Crop                @relation(fields: [cropId], references: [id])
+  items      ShipmentReportItem[]
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  @@unique([producerId, cropId, reportDate, reportType])
+}
+
+model ShipmentReportItem {
+  id       String         @id @default(cuid())
+  reportId String
+  grade    String
+  quantity Int
+  report   ShipmentReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+model WeeklyForecast {
+  id           String   @id @default(cuid())
+  producerId   String
+  cropId       String
+  forecastDate String   // YYYY-MM-DD format
+  quantity     Int
+  producer     User     @relation(fields: [producerId], references: [id])
+  crop         Crop     @relation(fields: [cropId], references: [id])
+  createdAt    DateTime @default(now())
+  @@unique([producerId, cropId, forecastDate])
+}
+
+model ShipmentCalendarEntry {
+  id          String  @id @default(cuid())
+  producerId  String
+  cropId      String
+  date        String  // YYYY-MM-DD format
+  hasShipment Boolean @default(true)
+  producer    User    @relation(fields: [producerId], references: [id])
+  crop        Crop    @relation(fields: [cropId], references: [id])
+  @@unique([producerId, cropId, date])
+}
+
+model Message {
+  id          String              @id @default(cuid())
+  senderId    String
+  recipientId String?
+  cropId      String?
+  content     String
+  sender      User                @relation("SentMessages", fields: [senderId], references: [id])
+  recipient   User?               @relation("ReceivedMessages", fields: [recipientId], references: [id])
+  crop        Crop?               @relation(fields: [cropId], references: [id])
+  attachments MessageAttachment[]
+  createdAt   DateTime            @default(now())
+}
+
+model MessageAttachment {
+  id        String  @id @default(cuid())
+  messageId String
+  fileName  String
+  filePath  String
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
